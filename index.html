@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard · Levantamiento de Conexiones y Medidores</title>
+<style>/* required styles */
+
+.leaflet-pane,
+.leaflet-tile,
+.leaflet-marker-icon,
+.leaflet-marker-shadow,
+.leaflet-tile-container,
+.leaflet-pane > svg,
+.leaflet-pane > canvas,
+.leaflet-zoom-box,
+.leaflet-image-layer,
+.leaflet-layer {
+	position: absolute;
+	left: 0;
+	top: 0;
+	}
+.leaflet-container {
+	overflow: hidden;
+	}
+.leaflet-tile,
+.leaflet-marker-icon,
+.leaflet-marker-shadow {
+	-webkit-user-select: none;
+	   -moz-user-select: none;
+	        user-select: none;
+	  -webkit-user-drag: none;
+	}
+/* Prevents IE11 from highlighting tiles in blue */
+.leaflet-tile::selection {
+	background: transparent;
+}
+/* Safari renders non-retina tile on retina better with this, but Chrome is worse */
+.leaflet-safari .leaflet-tile {
+	image-rendering: -webkit-optimize-contrast;
+	}
+/* hack that prevents hw layers "stretching" when loading new tiles */
+.leaflet-safari .leaflet-tile-container {
+	width: 1600px;
+	height: 1600px;
+	-webkit-transform-origin: 0 0;
+	}
+.leaflet-marker-icon,
+.leaflet-marker-shadow {
+	display: block;
+	}
+/* .leaflet-container svg: reset svg max-width decleration shipped in Joomla! (joomla.org) 3.x */
+/* .leaflet-container img: map is broken in FF if you have max-width: 100% on tiles */
+.leaflet-container .leaflet-overlay-pane svg {
+	max-width: none !important;
+	max-height: none !important;
+	}
+.leaflet-container .leaflet-marker-pane img,
+.leaflet-container .leaflet-shadow-pane img,
+.leaflet-container .leaflet-tile-pane img,
+.leaflet-container img.leaflet-image-layer,
+.leaflet-container .leaflet-tile {
+	max-width: none !important;
+	max-height: none !important;
+	width: auto;
+	padding: 0;
+	}
+
+.leaflet-container img.leaflet-tile {
+	/* See: https://bugs.chromium.org/p/chromium/issues/detail?id=600120 */
+	mix-blend-mode: plus-lighter;
+}
+
+.leaflet-container.leaflet-touch-zoom {
+	-ms-touch-action: pan-x pan-y;
+	touch-action: pan-x pan-y;
+	}
+.leaflet-container.leaflet-touch-drag {
+	-ms-touch-action: pinch-zoom;
+	/* Fallback for FF which doesn't support pinch-zoom */
+	touch-action: none;
+	touch-action: pinch-zoom;
+}
+.leaflet-container.leaflet-touch-drag.leaflet-touch-zoom {
+	-ms-touch-action: none;
+	touch-action: none;
+}
+.leaflet-container {
+	-webkit-tap-highlight-color: transparent;
+}
+.leaflet-container a {
+	-webkit-tap-highlight-color: rgba(51, 181, 229, 0.4);
+}
+.leaflet-tile {
+	filter: inherit;
+	visibility: hidden;
+	}
+.leaflet-tile-loaded {
+	visibility: inherit;
+	}
+.leaflet-zoom-box {
+	width: 0;
+	height: 0;
+	-moz-box-sizing: border-box;
+	     box-sizing: border-box;
+	z-index: 800;
+	}
+/* workaround for https://bugzilla.mozilla.org/show_bug.cgi?id=888319 */
+.leaflet-overlay-pane svg {
+	-moz-user-select: none;
+	}
+
+.leaflet-pane         { z-index: 400; }
+
+.leaflet-tile-pane    { z-index: 200; }
+.leaflet-overlay-pane { z-index: 400; }
+.leaflet-shadow-pane  { z-index: 500; }
+.leaflet-marker-pane  { z-index: 600; }
+.leaflet-tooltip-pane   { z-index: 650; }
+.leaflet-popup-pane   { z-index: 700; }
+
+.leaflet-map-pane canvas { z-index: 100; }
+.leaflet-map-pane svg    { z-index: 200; }
+
+.leaflet-vml-shape {
+	width: 1px;
+	height: 1px;
+	}
+.lvml {
+	behavior: url(#default#VML);
+	display: inline-block;
+	position: absolute;
+	}
+
+
+/* control positioning */
+
+.leaflet-control {
+	position: relative;
+	z-index: 800;
+	pointer-events: visiblePainted; /* IE 9-10 doesn't have auto */
+	pointer-events: auto;
+	}
+.leaflet-top,
+.leaflet-bottom {
+	position: absolute;
+	z-index: 1000;
+	pointer-events: none;
+	}
+.leaflet-top {
+	top: 0;
+	}
+.leaflet-right {
+	right: 0;
+	}
+.leaflet-bottom {
+	bottom: 0;
+	}
+.leaflet-left {
+	left: 0;
+	}
+.leaflet-control {
+	float: left;
+	clear: both;
+	}
+.leaflet-right .leaflet-control {
+	float: right;
+	}
+.leaflet-top .leaflet-control {
+	margin-top: 10px;
+	}
+.leaflet-bottom .leaflet-control {
+	margin-bottom: 10px;
+	}
+.leaflet-left .leaflet-control {
+	margin-left: 10px;
+	}
+.leaflet-right .leaflet-control {
+	margin-right: 10px;
+	}
+
+
+/* zoom and fade animations */
+
+.leaflet-fade-anim .leaflet-popup {
+	opacity: 0;
+	-webkit-transition: opacity 0.2s linear;
+	   -moz-transition: opacity 0.2s linear;
+	        transition: opacity 0.2s linear;
+	}
+.leaflet-fade-anim .leaflet-map-pane .leaflet-popup {
+	opacity: 1;
+	}
+.leaflet-zoom-animated {
+	-webkit-transform-origin: 0 0;
+	    -ms-transform-origin: 0 0;
+	        transform-origin: 0 0;
+	}
+svg.leaflet-zoom-animated {
+	will-change: transform;
+}
+
+.leaflet-zoom-anim .leaflet-zoom-animated {
+	-webkit-transition: -webkit-transform 0.25s cubic-bezier(0,0,0.25,1);
+	   -moz-transition:    -moz-transform 0.25s cubic-bezier(0,0,0.25,1);
+	        transition:         transform 0.25s cubic-bezier(0,0,0.25,1);
+	}
+.leaflet-zoom-anim .leaflet-tile,
+.leaflet-pan-anim .leaflet-tile {
+	-webkit-transition: none;
+	   -moz-transition: none;
+	        transition: none;
+	}
+
+.leaflet-zoom-anim .leaflet-zoom-hide {
+	visibility: hidden;
+	}
+
+
+/* cursors */
+
+.leaflet-interactive {
+	cursor: pointer;
+	}
+.leaflet-grab {
+	cursor: -webkit-grab;
+	cursor:    -moz-grab;
+	cursor:         grab;
+	}
+.leaflet-crosshair,
+.leaflet-crosshair .leaflet-interactive {
+	cursor: crosshair;
+	}
+.leaflet-popup-pane,
+.leaflet-control {
+	cursor: auto;
+	}
+.leaflet-dragging .leaflet-grab,
+.leaflet-dragging .leaflet-grab .leaflet-interactive,
+.leaflet-dragging .leaflet-marker-draggable {
+	cursor: move;
+	cursor: -webkit-grabbing;
+	cursor:    -moz-grabbing;
+	cursor:         grabbing;
+	}
+
+/* marker & overlays interactivity */
+.leaflet-marker-icon,
+.leaflet-marker-shadow,
+.leaflet-image-layer,
+.leaflet-pane > svg path,
+.leaflet-tile-container {
+	pointer-events: none;
+	}
+
+.leaflet-marker-icon.leaflet-interactive,
+.leaflet-image-layer.leaflet-interactive,
+.leaflet-pane > svg path.leaflet-interactive,
+svg.leaflet-image-layer.leaflet-interactive path {
+	pointer-events: visiblePainted; /* IE 9-10 doesn't have auto */
+	pointer-events: auto;
+	}
+
+/* visual tweaks */
+
+.leaflet-container {
+	background: #ddd;
+	outline-offset: 1px;
+	}
+.leaflet-container a {
+	color: #0078A8;
+	}
+.leaflet-zoom-box {
+	border: 2px dotted #38f;
+	background: rgba(255,255,255,0.5);
+	}
+
+
+/* general typography */
+.leaflet-container {
+	font-family: "Helvetica Neue", Arial, Helvetica, sans-serif;
+	font-size: 12px;
+	font-size: 0.75rem;
+	line-height: 1.5;
+	}
+
+
+/* general toolbar styles */
+
+.leaflet-bar {
+	box-shadow: 0 1px 5px rgba(0,0,0,0.65);
+	border-radius: 4px;
+	}
+.leaflet-bar a {
+	background-color: #fff;
+	border-bottom: 1px solid #ccc;
+	width: 26px;
+	height: 26px;
+	line-height: 26px;
+	display: block;
+	text-align: center;
+	text-decoration: none;
+	color: black;
+	}
+.leaflet-bar a,
+.leaflet-control-layers-toggle {
+	background-position: 50% 50%;
+	background-repeat: no-repeat;
+	display: block;
+	}
+.leaflet-bar a:hover,
+.leaflet-bar a:focus {
+	background-color: #f4f4f4;
+	}
+.leaflet-bar a:first-child {
+	border-top-left-radius: 4px;
+	border-top-right-radius: 4px;
+	}
+.leaflet-bar a:last-child {
+	border-bottom-left-radius: 4px;
+	border-bottom-right-radius: 4px;
+	border-bottom: none;
+	}
+.leaflet-bar a.leaflet-disabled {
+	cursor: default;
+	background-color: #f4f4f4;
+	color: #bbb;
+	}
+
+.leaflet-touch .leaflet-bar a {
+	width: 30px;
+	height: 30px;
+	line-height: 30px;
+	}
+.leaflet-touch .leaflet-bar a:first-child {
+	border-top-left-radius: 2px;
+	border-top-right-radius: 2px;
+	}
+.leaflet-touch .leaflet-bar a:last-child {
+	border-bottom-left-radius: 2px;
+	border-bottom-right-radius: 2px;
+	}
+
+/* zoom control */
+
+.leaflet-control-zoom-in,
+.leaflet-control-zoom-out {
+	font: bold 18px 'Lucida Console', Monaco, monospace;
+	text-indent: 1px;
+	}
+
+.leaflet-touch .leaflet-control-zoom-in, .leaflet-touch .leaflet-control-zoom-out  {
+	font-size: 22px;
+	}
+
+
+/* layers control */
+
+.leaflet-control-layers {
+	box-shadow: 0 1px 5px rgba(0,0,0,0.4);
+	background: #fff;
+	border-radius: 5px;
+	}
+.leaflet-control-layers-toggle {
+	background-image: url(images/layers.png);
+	width: 36px;
+	height: 36px;
+	}
+.leaflet-retina .leaflet-control-layers-toggle {
+	background-image: url(images/layers-2x.png);
+	background-size: 26px 26px;
+	}
+.leaflet-touch .leaflet-control-layers-toggle {
+	width: 44px;
+	height: 44px;
+	}
+.leaflet-control-layers .leaflet-control-layers-list,
+.leaflet-control-layers-expanded .leaflet-control-layers-toggle {
+	display: none;
+	}
+.leaflet-control-layers-expanded .leaflet-control-layers-list {
+	display: block;
+	position: relative;
+	}
+.leaflet-control-layers-expanded {
+	padding: 6px 10px 6px 6px;
+	color: #333;
+	background: #fff;
+	}
+.leaflet-control-layers-scrollbar {
+	overflow-y: scroll;
+	overflow-x: hidden;
+	padding-right: 5px;
+	}
+.leaflet-control-layers-selector {
+	margin-top: 2px;
+	position: relative;
+	top: 1px;
+	}
+.leaflet-control-layers label {
+	display: block;
+	font-size: 13px;
+	font-size: 1.08333em;
+	}
+.leaflet-control-layers-separator {
+	height: 0;
+	border-top: 1px solid #ddd;
+	margin: 5px -10px 5px -6px;
+	}
+
+/* Default icon URLs */
+.leaflet-default-icon-path { /* used only in path-guessing heuristic, see L.Icon.Default */
+	background-image: url(images/marker-icon.png);
+	}
+
+
+/* attribution and scale controls */
+
+.leaflet-container .leaflet-control-attribution {
+	background: #fff;
+	background: rgba(255, 255, 255, 0.8);
+	margin: 0;
+	}
+.leaflet-control-attribution,
+.leaflet-control-scale-line {
+	padding: 0 5px;
+	color: #333;
+	line-height: 1.4;
+	}
+.leaflet-control-attribution a {
+	text-decoration: none;
+	}
+.leaflet-control-attribution a:hover,
+.leaflet-control-attribution a:focus {
+	text-decoration: underline;
+	}
+.leaflet-attribution-flag {
+	display: inline !important;
+	vertical-align: baseline !important;
+	width: 1em;
+	height: 0.6669em;
+	}
+.leaflet-left .leaflet-control-scale {
+	margin-left: 5px;
+	}
+.leaflet-bottom .leaflet-control-scale {
+	margin-bottom: 5px;
+	}
+.leaflet-control-scale-line {
+	border: 2px solid #777;
+	border-top: none;
+	line-height: 1.1;
+	padding: 2px 5px 1px;
+	white-space: nowrap;
+	-moz-box-sizing: border-box;
+	     box-sizing: border-box;
+	background: rgba(255, 255, 255, 0.8);
+	text-shadow: 1px 1px #fff;
+	}
+.leaflet-control-scale-line:not(:first-child) {
+	border-top: 2px solid #777;
+	border-bottom: none;
+	margin-top: -2px;
+	}
+.leaflet-control-scale-line:not(:first-child):not(:last-child) {
+	border-bottom: 2px solid #777;
+	}
+
+.leaflet-touch .leaflet-control-attribution,
+.leaflet-touch .leaflet-control-layers,
+.leaflet-touch .leaflet-bar {
+	box-shadow: none;
+	}
+.leaflet-touch .leaflet-control-layers,
+.leaflet-touch .leaflet-bar {
+	border: 2px solid rgba(0,0,0,0.2);
+	background-clip: padding-box;
+	}
+
+
+/* popup */
+
+.leaflet-popup {
+	position: absolute;
+	text-align: center;
+	margin-bottom: 20px;
+	}
+.leaflet-popup-content-wrapper {
+	padding: 1px;
+	text-align: left;
+	border-radius: 12px;
+	}
+.leaflet-popup-content {
+	margin: 13px 24px 13px 20px;
+	line-height: 1.3;
+	font-size: 13px;
+	font-size: 1.08333em;
+	min-height: 1px;
+	}
+.leaflet-popup-content p {
+	margin: 17px 0;
+	margin: 1.3em 0;
+	}
+.leaflet-popup-tip-container {
+	width: 40px;
+	height: 20px;
+	position: absolute;
+	left: 50%;
+	margin-top: -1px;
+	margin-left: -20px;
+	overflow: hidden;
+	pointer-events: none;
+	}
+.leaflet-popup-tip {
+	width: 17px;
+	height: 17px;
+	padding: 1px;
+
+	margin: -10px auto 0;
+	pointer-events: auto;
+
+	-webkit-transform: rotate(45deg);
+	   -moz-transform: rotate(45deg);
+	    -ms-transform: rotate(45deg);
+	        transform: rotate(45deg);
+	}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+	background: white;
+	color: #333;
+	box-shadow: 0 3px 14px rgba(0,0,0,0.4);
+	}
+.leaflet-container a.leaflet-popup-close-button {
+	position: absolute;
+	top: 0;
+	right: 0;
+	border: none;
+	text-align: center;
+	width: 24px;
+	height: 24px;
+	font: 16px/24px Tahoma, Verdana, sans-serif;
+	color: #757575;
+	text-decoration: none;
+	background: transparent;
+	}
+.leaflet-container a.leaflet-popup-close-button:hover,
+.leaflet-container a.leaflet-popup-close-button:focus {
+	color: #585858;
+	}
+.leaflet-popup-scrolled {
+	overflow: auto;
+	}
+
+.leaflet-oldie .leaflet-popup-content-wrapper {
+	-ms-zoom: 1;
+	}
+.leaflet-oldie .leaflet-popup-tip {
+	width: 24px;
+	margin: 0 auto;
+
+	-ms-filter: "progid:DXImageTransform.Microsoft.Matrix(M11=0.70710678, M12=0.70710678, M21=-0.70710678, M22=0.70710678)";
+	filter: progid:DXImageTransform.Microsoft.Matrix(M11=0.70710678, M12=0.70710678, M21=-0.70710678, M22=0.70710678);
+	}
+
+.leaflet-oldie .leaflet-control-zoom,
+.leaflet-oldie .leaflet-control-layers,
+.leaflet-oldie .leaflet-popup-content-wrapper,
+.leaflet-oldie .leaflet-popup-tip {
+	border: 1px solid #999;
+	}
+
+
+/* div icon */
+
+.leaflet-div-icon {
+	background: #fff;
+	border: 1px solid #666;
+	}
+
+
+/* Tooltip */
+/* Base styles for the element that has a tooltip */
+.leaflet-tooltip {
+	position: absolute;
+	padding: 6px;
+	background-color: #fff;
+	border: 1px solid #fff;
+	border-radius: 3px;
+	color: #222;
+	white-space: nowrap;
+	-webkit-user-select: none;
+	-moz-user-select: none;
+	-ms-user-select: none;
+	user-select: none;
+	pointer-events: none;
+	box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+	}
+.leaflet-tooltip.leaflet-interactive {
+	cursor: pointer;
+	pointer-events: auto;
+	}
+.leaflet-tooltip-top:before,
+.leaflet-tooltip-bottom:before,
+.leaflet-tooltip-left:before,
+.leaflet-tooltip-right:before {
+	position: absolute;
+	pointer-events: none;
+	border: 6px solid transparent;
+	background: transparent;
+	content: "";
+	}
+
+/* Directions */
+
+.leaflet-tooltip-bottom {
+	margin-top: 6px;
+}
+.leaflet-tooltip-top {
+	margin-top: -6px;
+}
+.leaflet-tooltip-bottom:before,
+.leaflet-tooltip-top:before {
+	left: 50%;
+	margin-left: -6px;
+	}
+.leaflet-tooltip-top:before {
+	bottom: 0;
+	margin-bottom: -12px;
+	border-top-color: #fff;
+	}
+.leaflet-tooltip-bottom:before {
+	top: 0;
+	margin-top: -12px;
+	margin-left: -6px;
+	border-bottom-color: #fff;
+	}
+.leaflet-tooltip-left {
+	margin-left: -6px;
+}
+.leaflet-tooltip-right {
+	margin-left: 6px;
+}
+.leaflet-tooltip-left:before,
+.leaflet-tooltip-right:before {
+	top: 50%;
+	margin-top: -6px;
+	}
+.leaflet-tooltip-left:before {
+	right: 0;
+	margin-right: -12px;
+	border-left-color: #fff;
+	}
+.leaflet-tooltip-right:before {
+	left: 0;
+	margin-left: -12px;
+	border-right-color: #fff;
+	}
+
+/* Printing */
+
+@media print {
+	/* Prevent printers from removing background-images of controls. */
+	.leaflet-control {
+		-webkit-print-color-adjust: exact;
+		print-color-adjust: exact;
+		}
+	}
+</style>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{--bg:#0b1726;--panel:#112238;--panel2:#16304d;--line:#1f3d60;--txt:#e6f0fb;--mut:#8fb0d3;
+--b1:#38bdf8;--b2:#0ea5e9;--b3:#2563eb;--b4:#1e40af;--b5:#7dd3fc;--ok:#34d399;--warn:#fbbf24;--bad:#f87171}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:"Segoe UI",system-ui,sans-serif;font-size:13px}
+header{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;background:linear-gradient(90deg,#0c2a4a,#0b1726);border-bottom:1px solid var(--line)}
+header h1{margin:0;font-size:18px;font-weight:600}header small{color:var(--mut)}
+.wrap{display:grid;grid-template-columns:230px 1fr;gap:12px;padding:12px}
+.side,.card{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.side{padding:12px;align-self:start;position:sticky;top:12px}
+.side h3,.card h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);font-weight:600}
+.side label{display:block;margin:10px 0 4px;color:var(--mut)}
+select,input[type=date]{width:100%;background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:6px}
+.quick{display:flex;gap:4px;margin-top:8px}.quick button{flex:1;background:var(--panel2);color:var(--b5);border:1px solid var(--line);border-radius:6px;padding:5px 2px;font-size:11px;cursor:pointer}.quick button:hover{background:#1e3a5f}
+input[type=date]{color-scheme:dark}
+.chk{display:flex;gap:6px;align-items:center;margin-top:12px;color:var(--txt)}
+.tag{display:inline-block;font-size:10px;padding:1px 6px;border-radius:9px;background:#1e3a5f;color:var(--b5);margin-left:4px;vertical-align:middle}
+.main{display:flex;flex-direction:column;gap:12px;min-width:0}
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+.kpi{padding:12px;text-align:center}.kpi .v{font-size:28px;font-weight:700;color:var(--b1)}.kpi .l{color:var(--mut);font-size:11px;margin-top:2px}
+.kpi .s{font-size:11px;color:var(--b5)}
+.row{display:grid;gap:12px}.r2{grid-template-columns:1.4fr 1fr}.r3{grid-template-columns:repeat(3,1fr)}.r4{grid-template-columns:repeat(4,1fr)}
+.card{padding:12px;min-width:0}
+#map{height:360px;border-radius:8px}
+.ch{position:relative;height:210px}
+table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--mut);font-weight:600;position:sticky;top:0;background:var(--panel)}
+.tbl{max-height:300px;overflow:auto}
+.pill{padding:1px 7px;border-radius:9px;font-size:11px;font-weight:600}
+.p-ok{background:#064e3b;color:var(--ok)}.p-bad{background:#4c1d1d;color:var(--bad)}.p-warn{background:#4a3a0a;color:var(--warn)}
+.list div{padding:7px 0;border-bottom:1px solid var(--line)}.list b{color:var(--b5)}
+.dq li{margin:4px 0}
+.guide td:first-child{color:var(--b5);font-weight:600;white-space:nowrap}
+@media(max-width:1100px){.wrap{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(3,1fr)}.r2,.r3,.r4{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Levantamiento de Conexiones y Medidores · Grandes Clientes</h1>
+  <small>Fuente: Survey123 (survey_0) · Prototipo para ArcGIS Dashboards</small></div>
+  <small id="stamp"></small>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <h3>Selectores</h3>
+    <label>Fecha desde</label><input type="date" id="fDesde">
+    <label>Fecha hasta</label><input type="date" id="fHasta">
+    <div class="quick"><button data-r="all">Todo</button><button data-r="7">Últ. 7 días</button><button data-r="last">Último día</button></div>
+    <label>Tipo de cliente</label><select id="fTipo"></select>
+    <label>¿Requiere adecuación?</label><select id="fReq"></select>
+    <label>Levantamiento completado</label><select id="fComp"></select>
+    <label class="chk"><input type="checkbox" id="fPrueba"> Incluir registros de prueba</label>
+  </aside>
+  <main class="main">
+    <section class="kpis">
+      <div class="card kpi"><div class="v" id="kInsp">0</div><div class="l">Inspecciones</div><div class="s" id="kInspS"></div></div>
+      <div class="card kpi"><div class="v" id="kCli">0</div><div class="l">Clientes únicos</div><div class="s">por nombre normalizado</div></div>
+      <div class="card kpi"><div class="v" id="kReq">0%</div><div class="l">Requieren adecuación</div><div class="s" id="kReqS"></div></div>
+      <div class="card kpi"><div class="v" id="kAcc">0%</div><div class="l">Caja accesible</div><div class="s" id="kAccS"></div></div>
+      <div class="card kpi"><div class="v" id="kVal">0%</div><div class="l">Sin válvula antes del medidor</div><div class="s" id="kValS"></div></div>
+      <div class="card kpi"><div class="v" id="kComp">0%</div><div class="l">Levantamiento completado</div><div class="s" id="kCompS"></div></div>
+    </section>
+
+    <section class="row r2">
+      <div class="card"><h3>Mapa de inspecciones <span class="tag">símbolo: requiere adecuación</span></h3><div id="map"></div></div>
+      <div class="card"><h3>Tipos de adecuación requerida <span class="tag">multiselección separada</span></h3><div class="ch" style="height:150px"><canvas id="cAdec"></canvas></div>
+        <h3 style="margin-top:12px">Inspecciones por fecha</h3><div class="ch" style="height:150px"><canvas id="cFecha"></canvas></div></div>
+    </section>
+
+    <section class="row r4">
+      <div class="card"><h3>Tipo de cliente</h3><div class="ch"><canvas id="cTipo"></canvas></div></div>
+      <div class="card"><h3>Condición física</h3><div class="ch"><canvas id="cCond"></canvas></div></div>
+      <div class="card"><h3>Accesibilidad</h3><div class="ch"><canvas id="cAcc"></canvas></div></div>
+      <div class="card"><h3>Espacio para medidor</h3><div class="ch"><canvas id="cEsp"></canvas></div></div>
+    </section>
+
+    <section class="row r4">
+      <div class="card"><h3>Tipo de conexión</h3><div class="ch"><canvas id="cCon"></canvas></div></div>
+      <div class="card"><h3>Material de conexión</h3><div class="ch"><canvas id="cMat"></canvas></div></div>
+      <div class="card"><h3>Válvulas (antes / después)</h3><div class="ch"><canvas id="cVal"></canvas></div></div>
+      <div class="card"><h3>Diámetro y marca de medidor</h3><div class="ch"><canvas id="cMed"></canvas></div></div>
+    </section>
+
+    <section class="row r3">
+      <div class="card"><h3>Inspecciones por inspector</h3><div class="ch"><canvas id="cInsp"></canvas></div></div>
+      <div class="card"><h3>Suministro regular</h3><div class="ch"><canvas id="cSum"></canvas></div></div>
+      <div class="card"><h3>¿Cuenta con adecuación actual?</h3><div class="ch"><canvas id="cCAd"></canvas></div></div>
+    </section>
+
+
+  </main>
+</div>
+<script type="module">
+// ====== FUENTE DE DATOS (vista pública de ArcGIS Online) ======
+const SERVICE='https://services2.arcgis.com/5RuPDT1408D1yFZk/arcgis/rest/services/Telelectura_Fase1_Dashboard/FeatureServer/0';
+const REFRESCO_MIN=5;            // minutos entre actualizaciones automáticas
+const SNAPSHOT=[{"id": 1, "contrato": "1234", "cliente": "PH BRAZIL 405", "clienteKey": "BRAZIL 405", "lat": 8.99066314, "lon": -79.51652068, "tipo": "Otro", "actividad": "Es un ph con locales comerciales", "unid": 25.0, "colab": 145.0, "locales": 5.0, "tanque": 40000.0, "suministro": "Sí", "ubic": "Fuera", "caja": "Sí", "tapa": "Sí", "matTapa": "Plástico", "tipoCon": "Directa", "cuentaAdec": "Parcial", "valvAntes": "Sí", "valvDesp": "No", "matCon": "HD", "cond": "Buena", "acceso": "Accesible", "espacio": "Adecuado", "reqAdec": "Sí", "adec": ["Ampliación de caja", "Instalación de válvulas", "Reubicación"], "fecha": "2026-11-20", "inspector": "Juan Solis", "completado": "Sí", "diamMed": "Sin dato", "marca": "Sin dato", "largo": 200.0, "ancho": 150.0, "profCaja": 100.0, "obsTec": "Se necesita hacer caja nueva y mover de posición", "obsFin": "A este cliente se le necesita hacer una adecuación de válvula caja tapa y reubicación de la misma", "prueba": false}, {"id": 2, "contrato": "1111", "cliente": "BRAZIL 405", "clienteKey": "BRAZIL 405", "lat": 8.99064914, "lon": -79.51628004, "tipo": "Comercial", "actividad": "Centro comercial", "unid": 67.0, "colab": 540.0, "locales": 67.0, "tanque": 10000.0, "suministro": "Parcial", "ubic": "Dentro", "caja": "No", "tapa": "No", "matTapa": "Sin tapa", "tipoCon": "Directa", "cuentaAdec": "No", "valvAntes": "No", "valvDesp": "No", "matCon": "PVC", "cond": "Mala", "acceso": "Inaccesible", "espacio": "No adecuado", "reqAdec": "Sí", "adec": ["Ampliación de caja", "Instalación de válvulas", "Sustitución de tubería", "Reubicación"], "fecha": "2026-11-20", "inspector": "Juan Solis", "completado": "Sí", "diamMed": "Sin dato", "marca": "Sin dato", "largo": 260.0, "ancho": 234.0, "profCaja": null, "obsTec": "Reubicar y contruir caja", "obsFin": "Hacer toda la adecuación", "prueba": false}, {"id": 3, "contrato": "123456", "cliente": "Plaza Brazil", "clienteKey": "PLAZA BRAZIL", "lat": 8.989638944, "lon": -79.515666482, "tipo": "Comercial", "actividad": "Locales comerciales", "unid": 18.0, "colab": null, "locales": 18.0, "tanque": 5000.0, "suministro": "Sí", "ubic": "Fuera", "caja": "Sí", "tapa": "No", "matTapa": "Sin tapa", "tipoCon": "Con medidor", "cuentaAdec": "No", "valvAntes": "No", "valvDesp": "Sí", "matCon": "HD", "cond": "Buena", "acceso": "Accesible", "espacio": "No adecuado", "reqAdec": "Sí", "adec": ["Ampliación de caja", "Cambio de caja", "Instalación de válvulas"], "fecha": "2026-11-23", "inspector": "Juan Solis", "completado": "Sí", "diamMed": "6\"", "marca": "Krohne", "largo": 230.0, "ancho": 190.0, "profCaja": 180.0, "obsTec": "Se requiere instalar válvulas, cambiar caja y  ampliar caja", "obsFin": "Se requiere hacer adecuaciones, la caja generalmente permanece seca", "prueba": false}, {"id": 4, "contrato": "334455", "cliente": "Juan Solis", "clienteKey": "JUAN SOLIS", "lat": 8.996693055, "lon": -79.525870984, "tipo": "Comercial", "actividad": "Lavandería", "unid": 1.0, "colab": 24.0, "locales": null, "tanque": 10000.0, "suministro": "Parcial", "ubic": "Fuera", "caja": "Sí", "tapa": "Sí", "matTapa": "Metálica", "tipoCon": "Con medidor", "cuentaAdec": "Parcial", "valvAntes": "Sí", "valvDesp": "No", "matCon": "PVC", "cond": "Buena", "acceso": "Accesible", "espacio": "Adecuado", "reqAdec": "Sí", "adec": ["Instalación de válvulas"], "fecha": "2026-11-27", "inspector": "Juan Solis", "completado": "Sí", "diamMed": "4\"", "marca": "Krohne", "largo": 160.0, "ancho": 130.0, "profCaja": 100.0, "obsTec": "Se necesita realizar la instalación de la válvula después del medidor.", "obsFin": "El administrador de la empres reporta que el suministro es de manera parcial, el uso del suministro es bajo ya que han reducido la capacidad de lavado.", "prueba": false}, {"id": 5, "contrato": "123123", "cliente": "PH CENTRAL PARK", "clienteKey": "CENTRAL PARK", "lat": 9.01926683, "lon": -79.51666688, "tipo": "Residencial", "actividad": "PH RESIDENCIAL", "unid": 714.0, "colab": 21.0, "locales": 10.0, "tanque": 70.0, "suministro": "Sí", "ubic": "Fuera", "caja": "Sí", "tapa": "Sí", "matTapa": "Metálica", "tipoCon": "Con medidor", "cuentaAdec": "Sí", "valvAntes": "Sí", "valvDesp": "Sí", "matCon": "HD", "cond": "Buena", "acceso": "Accesible", "espacio": "Adecuado", "reqAdec": "No", "adec": [], "fecha": "2026-11-30", "inspector": "Kevin Sanjur", "completado": "Sí", "diamMed": "6\"", "marca": "Krohne", "largo": 141.0, "ancho": 94.0, "profCaja": 80.0, "obsTec": "MATERIAL DE LA CONEXION NO ESTA VISIBLE", "obsFin": "Todo en perfecto estado solo que no se vio el material de la conexion, para las cantidades habitacionales el conserje no nos dio la informacion porque no nos atendieron, los tanques de reversar son de 10 gl por torre que hace un total de 70mil gl en las 7", "prueba": false}, {"id": 6, "contrato": "112233", "cliente": "PH Central Park", "clienteKey": "CENTRAL PARK", "lat": 9.01927543, "lon": -79.5167465, "tipo": "Residencial", "actividad": "PH Residencial", "unid": 714.0, "colab": 21.0, "locales": 10.0, "tanque": 70000.0, "suministro": "Sí", "ubic": "Fuera", "caja": "Sí", "tapa": "Sí", "matTapa": "Metálica", "tipoCon": "Con medidor", "cuentaAdec": "Sí", "valvAntes": "Sí", "valvDesp": "Sí", "matCon": "HD", "cond": "Buena", "acceso": "Accesible", "espacio": "Adecuado", "reqAdec": "No", "adec": [], "fecha": "2026-11-30", "inspector": "Carlos Bazan", "completado": "No", "diamMed": "6\"", "marca": "Krohne", "largo": 141.0, "ancho": 94.0, "profCaja": 80.0, "obsTec": "No esta viosble el material de la conexion", "obsFin": "Medidor no necesita adecuacion. Los locales comerciales son aparte.", "prueba": false}, {"id": 7, "contrato": "445522", "cliente": "Ph central park", "clienteKey": "CENTRAL PARK", "lat": 9.0191645, "lon": -79.51660852, "tipo": "Residencial", "actividad": "Ph residencial", "unid": 714.0, "colab": 21.0, "locales": 10.0, "tanque": 70000.0, "suministro": "Sí", "ubic": "Fuera", "caja": "Sí", "tapa": "Sí", "matTapa": "Metálica", "tipoCon": "Con medidor", "cuentaAdec": "Sí", "valvAntes": "Sí", "valvDesp": "Sin dato", "matCon": "HD", "cond": "Buena", "acceso": "Accesible", "espacio": "Adecuado", "reqAdec": "No", "adec": [], "fecha": "2026-11-30", "inspector": "Basilio Downer", "completado": "Sí", "diamMed": "6\"", "marca": "Krohne", "largo": 141.0, "ancho": 94.0, "profCaja": 80.0, "obsTec": "Material de conexion no visible, 10000 galones por torre y son 7 torres 70000 en total, 10 locales pero no le pertenecen al ph", "obsFin": "Diametro de conexion no visible, 70000 galones en tanques de reserva totales,", "prueba": false}, {"id": 8, "contrato": "112233", "cliente": "P.H. CENTRAL PARK", "clienteKey": "CENTRAL PARK", "lat": 9.01930914, "lon": -79.51676012, "tipo": "Residencial", "actividad": "PH Residencial", "unid": 714.0, "colab": 21.0, "locales": 10.0, "tanque": 70000.0, "suministro": "Sí", "ubic": "Fuera", "caja": "Sí", "tapa": "Sí", "matTapa": "Metálica", "tipoCon": "Con medidor", "cuentaAdec": "Sí", "valvAntes": "Sí", "valvDesp": "Sí", "matCon": "HD", "cond": "Buena", "acceso": "Accesible", "espacio": "Adecuado", "reqAdec": "No", "adec": [], "fecha": "2026-11-30", "inspector": "Tatiana Guevara", "completado": "Sí", "diamMed": "6\"", "marca": "Krohne", "largo": 141.0, "ancho": 94.0, "profCaja": 72.0, "obsTec": "MATERIAL DE LA CONEXION NO VISIBLE.", "obsFin": "EL PERSONAL ADM NOS INFORMA QUE LOS LOCALES NO SE ABASTECEN DEL CONTRATO DEL P.H.", "prueba": false}, {"id": 9, "contrato": "112233", "cliente": "Ph central park", "clienteKey": "CENTRAL PARK", "lat": 9.01920604, "lon": -79.51662683, "tipo": "Residencial", "actividad": "Ph residencial", "unid": 714.0, "colab": 21.0, "locales": 10.0, "tanque": 70000.0, "suministro": "Sí", "ubic": "Fuera", "caja": "Sí", "tapa": "Sí", "matTapa": "Metálica", "tipoCon": "Con medidor", "cuentaAdec": "Sí", "valvAntes": "Sí", "valvDesp": "Sí", "matCon": "HD", "cond": "Buena", "acceso": "Accesible", "espacio": "Adecuado", "reqAdec": "No", "adec": [], "fecha": "2026-11-30", "inspector": "Zanyaquira Cordova", "completado": "Sí", "diamMed": "6\"", "marca": "Krohne", "largo": 141.0, "ancho": 94.0, "profCaja": 80.0, "obsTec": "Material de la conexion no visible", "obsFin": "70 mil galones  son 7 torre cada una tiene un tanque de reserva de 10 mil y verifucar de donde se avastecen los 10 locales", "prueba": false}, {"id": 10, "contrato": "787878", "cliente": "PRUEBA 001", "clienteKey": "PRUEBA 001", "lat": 8.99081151, "lon": -79.51650516, "tipo": "Comercial", "actividad": "Comercial", "unid": 40.0, "colab": 60.0, "locales": 45.0, "tanque": 10000.0, "suministro": "Sí", "ubic": "Dentro", "caja": "Sí", "tapa": "Sí", "matTapa": "Concreto", "tipoCon": "Con niple", "cuentaAdec": "No", "valvAntes": "No", "valvDesp": "No", "matCon": "PVC", "cond": "Mala", "acceso": "Inaccesible", "espacio": "No adecuado", "reqAdec": "Sí", "adec": ["Ampliación de caja", "Cambio de caja"], "fecha": "2026-11-30", "inspector": "Juan Solis", "completado": "Sí", "diamMed": "Sin dato", "marca": "Sin dato", "largo": 180.0, "ancho": 140.0, "profCaja": 100.0, "obsTec": "Mala cobertura en la Red", "obsFin": "Prueba", "prueba": true}, {"id": 11, "contrato": "237362", "cliente": "Inversora uno S.A Plaza Fidanque", "clienteKey": "INVERSORA UNO S.A PLAZA FIDANQUE", "lat": 8.99605904, "lon": -79.50263627, "tipo": "Comercial", "actividad": "Comercial", "unid": null, "colab": 100.0, "locales": 18.0, "tanque": 40000.0, "suministro": "Sí", "ubic": "Fuera", "caja": "Sí", "tapa": "No", "matTapa": "Sin tapa", "tipoCon": "Con medidor", "cuentaAdec": "No", "valvAntes": "No", "valvDesp": "No", "matCon": "No visible", "cond": "Sin dato", "acceso": "Parcialmente accesible", "espacio": "No adecuado", "reqAdec": "Sí", "adec": ["Ampliación de caja", "Instalación de válvulas"], "fecha": "2026-12-01", "inspector": "Basilio Downer", "completado": "No", "diamMed": "2\"", "marca": "Sensus", "largo": 87.0, "ancho": 53.0, "profCaja": 8.0, "obsTec": "El medidor se encuentra cubierto de tierra , no tiene valvula antes del medidor, diametro y matetial de la conexion innaccesible", "obsFin": "Diametro y material de la conexion no visible, no hay valvula antes de la conexion, la caja se encuentra cubierta en su mayoria", "prueba": false}, {"id": 12, "contrato": "251754", "cliente": "Fundacion Alberto Einstein", "clienteKey": "FUNDACION ALBERTO EINSTEIN", "lat": 8.98497559, "lon": -79.5083515, "tipo": "Comercial", "actividad": "Escuela", "unid": null, "colab": null, "locales": 1.0, "tanque": null, "suministro": "Sí", "ubic": "Fuera", "caja": "Sí", "tapa": "Sí", "matTapa": "Metálica", "tipoCon": "Con medidor", "cuentaAdec": "Sí", "valvAntes": "Sí", "valvDesp": "Sí", "matCon": "No visible", "cond": "Buena", "acceso": "Accesible", "espacio": "Adecuado", "reqAdec": "No", "adec": [], "fecha": "2026-12-01", "inspector": "Basilio Downer", "completado": "No", "diamMed": "2\"", "marca": "Kamstrup", "largo": 220.0, "ancho": 75.0, "profCaja": 30.0, "obsTec": "Material de la conexion cobre", "obsFin": "Falta numero de contacto, cantidad de colaboradores y de estudiantes", "prueba": false}];      // respaldo si no hay conexión al servicio
+function fmtFecha(ms){return ms?new Date(ms).toLocaleDateString('en-CA',{timeZone:'America/Panama'}):''}
+function marcaN(s){s=(s||'').trim().toUpperCase();if(!s)return 'Sin dato';if(s==='KROHNE'||s==='KRONE')return 'Krohne';return s.charAt(0)+s.slice(1).toLowerCase()}
+function mapF(f){const a=f.attributes,g=f.geometry||{};const name=(a.nombre_del_cliente||'').trim();
+ return{id:a.objectid,contrato:a.n_mero_de_cliente_contrato??'',cliente:name,clienteKey:name.toUpperCase().replace('P.H.','PH').replace('PH ','').trim(),
+  lat:g.y??parseFloat(a.latitud),lon:g.x??parseFloat(a.longitud),
+  tipo:a.tipo_de_cliente==='other'?'Otro':(a.tipo_de_cliente||'Sin dato'),
+  suministro:a._cuenta_con_suministro_regularm||'Sin dato',tipoCon:a.tipo_de_conexi_n||'Sin dato',
+  cuentaAdec:a._cuenta_con_adecuaci_n||'Sin dato',valvAntes:a.v_lvula_antes_del_medidor||'Sin dato',
+  valvDesp:a.v_lvula_despu_s_del_medidor||'Sin dato',matCon:a.material_de_conexi_n||'No visible',
+  cond:a.condici_n_f_sica_de_la_conexi_n||'Sin dato',acceso:a.accesibilidad||'Sin dato',
+  espacio:a.espacio_disponible_para_medidor||'Sin dato',reqAdec:a._requiere_adecuaci_n||'Sin dato',
+  adec:(a.tipo_de_adecuaci_n_requerida||'').split(',').filter(Boolean).map(s=>s.replace(/_/g,' ')),
+  fecha:fmtFecha(a.fecha_de_inspecci_n||a.CreationDate),inspector:(a.nombre_del_inspector||'Sin dato').trim().toLowerCase().replace(/\b\p{L}/gu,c=>c.toUpperCase()),
+  completado:a.levantamiento_completado||'Sin dato',diamMed:a.di_metro_de_medidor||'Sin dato',
+  marca:marcaN(a.marca_del_medidor),obsTec:a.observaciones_t_cnicas||'',prueba:/PRUEBA/i.test(name)}}
+async function load(){
+ const out=[];let off=0;
+ while(true){const q=new URLSearchParams({where:'1=1',outFields:'*',outSR:'4326',returnGeometry:'true',orderByFields:'objectid',resultOffset:off,resultRecordCount:2000,f:'json'});
+  const r=await fetch(SERVICE+'/query?'+q);const j=await r.json();if(j.error)throw new Error(j.error.message);
+  out.push(...j.features.map(mapF));if(!j.exceededTransferLimit)break;off+=j.features.length}
+ return out}
+let DATA,ORIGEN;
+try{DATA=await load();ORIGEN='En vivo · '+new Date().toLocaleTimeString('es-PA',{hour:'2-digit',minute:'2-digit'})}
+catch(e){console.warn(e);DATA=SNAPSHOT;ORIGEN='Sin conexión al servicio · datos de respaldo'}
+
+const C=['#38bdf8','#2563eb','#7dd3fc','#1e40af','#0ea5e9','#93c5fd','#60a5fa','#1d4ed8'];
+const SEM={'Sí':'#38bdf8','No':'#1e40af','Parcial':'#7dd3fc','Buena':'#34d399','Mala':'#f87171','Sin dato':'#475569','Accesible':'#34d399','Parcialmente accesible':'#fbbf24','Inaccesible':'#f87171','Adecuado':'#34d399','No adecuado':'#f87171','No visible':'#475569'};
+Chart.defaults.color='#8fb0d3';Chart.defaults.borderColor='#1f3d60';Chart.defaults.font.family='Segoe UI,system-ui';
+const charts={};
+const $=id=>document.getElementById(id);
+function uniq(a){return [...new Set(a)].sort()}
+function fillSel(id,vals){$(id).innerHTML='<option value="">Todos</option>'+vals.map(v=>`<option>${v}</option>`).join('')}
+let F0,F1;
+function bounds(){const fs=uniq(DATA.map(d=>d.fecha).filter(Boolean));const o0=F0,o1=F1;F0=fs[0];F1=fs[fs.length-1];
+ ['fDesde','fHasta'].forEach(i=>{$(i).min=F0;$(i).max=F1});
+ if(!$('fDesde').value||$('fDesde').value===o0)$('fDesde').value=F0;if(!$('fHasta').value||$('fHasta').value===o1)$('fHasta').value=F1;}
+bounds();
+document.querySelectorAll('.quick button').forEach(bt=>bt.onclick=()=>{const r=bt.dataset.r;$('fHasta').value=F1;
+ if(r==='all')$('fDesde').value=F0;else if(r==='last')$('fDesde').value=F1;else{const t=new Date(F1);t.setDate(t.getDate()-6);const s=t.toISOString().slice(0,10);$('fDesde').value=s<F0?F0:s}render()});fillSel('fTipo',['Residencial','Comercial','Industrial','Municipal','Gubernamental','Autónomo','Sin uso','Otro']);
+fillSel('fReq',['Sí','No']);fillSel('fComp',['Sí','No']);
+['fDesde','fHasta','fTipo','fReq','fComp','fPrueba'].forEach(i=>$(i).addEventListener('change',()=>{window._fit=0;render()}));
+function count(arr,f){const m={};arr.forEach(d=>{const k=f(d);(Array.isArray(k)?k:[k]).forEach(x=>m[x]=(m[x]||0)+1)});return m}
+function pct(a,b){return b?Math.round(a*100/b)+'%':'—'}
+function draw(id,type,obj,opt={}){
+  const labels=Object.keys(obj),vals=Object.values(obj);
+  const colors=labels.map((l,i)=>SEM[l]||C[i%C.length]);
+  if(charts[id])charts[id].destroy();
+  const isPie=type==='doughnut';
+  charts[id]=new Chart($(id),{type,data:{labels,datasets:opt.datasets||[{data:vals,backgroundColor:colors,borderWidth:isPie?2:0,borderColor:'#112238',borderRadius:isPie?0:5}]},
+   options:Object.assign({maintainAspectRatio:false,cutout:isPie?'62%':undefined,indexAxis:opt.h?'y':'x',
+   plugins:{legend:{display:isPie||!!opt.datasets,position:isPie?'right':'top',labels:{boxWidth:10}}},
+   scales:isPie?{}:{x:{stacked:!!opt.stack,ticks:{precision:0}},y:{stacked:!!opt.stack,ticks:{precision:0}}}},opt.o||{})});
+}
+let map=L.map('map').setView([9.0,-79.512],14),layer=L.layerGroup().addTo(map);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'© OpenStreetMap, © CARTO'}).addTo(map);
+function render(){
+  const f={a:$('fDesde').value,z:$('fHasta').value,t:$('fTipo').value,r:$('fReq').value,c:$('fComp').value,p:$('fPrueba').checked};
+  const d=DATA.filter(x=>(f.p||!x.prueba)&&(!f.a||x.fecha>=f.a)&&(!f.z||x.fecha<=f.z)&&(!f.t||x.tipo===f.t)&&(!f.r||x.reqAdec===f.r)&&(!f.c||x.completado===f.c));
+  const N=d.length,req=d.filter(x=>x.reqAdec==='Sí').length,acc=d.filter(x=>x.acceso==='Accesible').length,
+   sv=d.filter(x=>x.valvAntes==='No').length,comp=d.filter(x=>x.completado==='Sí').length;
+  $('kInsp').textContent=N;$('kInspS').textContent=uniq(d.map(x=>x.inspector)).length+' inspectores';
+  $('kCli').textContent=uniq(d.map(x=>x.clienteKey)).length;
+  $('kReq').textContent=pct(req,N);$('kReqS').textContent=req+' de '+N;
+  $('kAcc').textContent=pct(acc,N);$('kAccS').textContent=acc+' de '+N;
+  $('kVal').textContent=pct(sv,N);$('kValS').textContent=sv+' de '+N;
+  $('kComp').textContent=pct(comp,N);$('kCompS').textContent=comp+' de '+N;
+  draw('cTipo','doughnut',count(d,x=>x.tipo));draw('cCond','doughnut',count(d,x=>x.cond));
+  draw('cAcc','doughnut',count(d,x=>x.acceso));draw('cEsp','doughnut',count(d,x=>x.espacio));
+  draw('cCon','bar',count(d,x=>x.tipoCon));draw('cMat','bar',count(d,x=>x.matCon));
+  draw('cSum','doughnut',count(d,x=>x.suministro));draw('cCAd','doughnut',count(d,x=>x.cuentaAdec));
+  draw('cAdec','bar',count(d,x=>x.adec),{h:1});
+  const fe=count(d,x=>x.fecha);const fk=Object.keys(fe).sort();const fo={};fk.forEach(k=>fo[k.slice(5).replace('-','/')]=fe[k]);
+  draw('cFecha','bar',fo);
+  draw('cInsp','bar',count(d,x=>x.inspector),{h:1});
+  draw('cVal','bar',{},{stack:1,o:{},datasets:[]});
+  const cats=['Antes','Después'],opts=['Sí','No','Sin dato'];
+  charts.cVal.data={labels:cats,datasets:opts.map(o=>({label:o,backgroundColor:SEM[o],borderRadius:4,
+    data:[d.filter(x=>x.valvAntes===o).length,d.filter(x=>x.valvDesp===o).length]}))};charts.cVal.update();
+  const diams=uniq(d.map(x=>x.diamMed)),marcas=uniq(d.map(x=>x.marca));
+  draw('cMed','bar',{},{stack:1,datasets:[]});
+  charts.cMed.data={labels:diams,datasets:marcas.map((m,i)=>({label:m,backgroundColor:m==='Sin dato'?'#475569':C[i%C.length],borderRadius:4,
+    data:diams.map(di=>d.filter(x=>x.diamMed===di&&x.marca===m).length)}))};charts.cMed.update();
+  layer.clearLayers();const b=[];
+  d.filter(x=>isFinite(x.lat)&&isFinite(x.lon)).forEach(x=>{const col=x.reqAdec==='Sí'?'#f87171':'#34d399';
+    L.circleMarker([x.lat,x.lon],{radius:8,color:'#0b1726',weight:2,fillColor:col,fillOpacity:.9}).bindPopup(
+    `<b>${x.cliente}</b><br>Contrato: ${x.contrato}<br>Tipo: ${x.tipo}<br>Condición: ${x.cond} · ${x.acceso}<br>Requiere adecuación: <b>${x.reqAdec}</b><br>${x.adec.join(', ')}<br><i>${x.obsTec}</i>`).addTo(layer);b.push([x.lat,x.lon])});
+  if(b.length&&!window._fit){map.fitBounds(b,{padding:[30,30],maxZoom:17});window._fit=1}
+  $('stamp').textContent=ORIGEN+' · '+N+' de '+DATA.length+' registros';
+}
+render();
+setInterval(async()=>{try{DATA=await load();ORIGEN='En vivo · '+new Date().toLocaleTimeString('es-PA',{hour:'2-digit',minute:'2-digit'});bounds();render()}catch(e){console.warn(e)}},REFRESCO_MIN*60000);
+</script>
+</body>
+</html>
